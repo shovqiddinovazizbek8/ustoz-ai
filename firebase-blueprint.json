@@ -1,0 +1,288 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, unique 12-digit public ID, preferences, and subscription state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "publicId": { "type": "string", "minLength": 12, "maxLength": 12, "pattern": "^[1-9][0-9]{11}$" },
+        "email": { "type": "string", "maxLength": 320 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "provider": { "type": "string", "enum": ["google", "apple"] },
+        "preferredLanguage": { "type": "string", "enum": ["uz-latn", "uz-cyrl", "ru", "en"] },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "plan": { "type": "string", "enum": ["free", "pro"] },
+        "planSource": { "type": "string", "enum": ["free", "promo_top100", "promo_top500", "admin_grant"] },
+        "registrationNumber": { "type": "integer" },
+        "planStartedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "planExpiresAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "voiceMinutesUsed": { "type": "number" },
+        "booksCount": { "type": "integer" },
+        "currentStreak": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "lastMasteryDate": { "type": "string", "maxLength": 16, "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "streakHistoryDates": { "type": "array" },
+        "dailyGoalType": { "type": "string", "enum": ["minutes", "topics"] },
+        "dailyGoalTarget": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "publicId", "displayName", "provider", "preferredLanguage", "theme", "role", "plan", "planSource", "registrationNumber", "createdAt", "updatedAt"]
+    },
+    "PublicIdLock": {
+      "title": "PublicIdLock",
+      "description": "Global uniqueness reservation mapping a 12-digit numeric publicId to an owner uid.",
+      "type": "object",
+      "properties": {
+        "publicId": { "type": "string", "minLength": 12, "maxLength": 12, "pattern": "^[1-9][0-9]{11}$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["publicId", "uid", "createdAt"]
+    },
+    "RegistrationCounter": {
+      "title": "RegistrationCounter",
+      "description": "Atomic registration sequence counter for First-500 promotion eligibility.",
+      "type": "object",
+      "properties": {
+        "count": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["count", "updatedAt"]
+    },
+    "BookRecord": {
+      "title": "BookRecord",
+      "description": "Private uploaded textbook or scanned page document with OCR text and chapter structure.",
+      "type": "object",
+      "properties": {
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "author": { "type": "string", "maxLength": 160 },
+        "language": { "type": "string", "maxLength": 32 },
+        "inferredLevel": { "type": "string", "enum": ["school", "lyceum", "university"] },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "mimeType": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "fileSize": { "type": "integer" },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "downloadUrl": { "type": "string", "maxLength": 2000 },
+        "processingStatus": { "type": "string", "enum": ["uploading", "extracting", "ready", "error"] },
+        "processingError": { "type": "string", "maxLength": 500 },
+        "extractedText": { "type": "string", "maxLength": 300000 },
+        "summary": { "type": "string", "maxLength": 4000 },
+        "pageCount": { "type": "integer" },
+        "chapters": { "type": "array" },
+        "lastTopicId": { "type": "string", "maxLength": 128 },
+        "masteryAverage": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["bookId", "ownerId", "title", "inferredLevel", "fileName", "mimeType", "fileSize", "processingStatus", "extractedText", "chapters", "createdAt", "updatedAt"]
+    },
+    "LessonSession": {
+      "title": "LessonSession",
+      "description": "Topic-specific AI tutoring session with 4-pillar 95% mastery gate and adaptive persona.",
+      "type": "object",
+      "properties": {
+        "lessonId": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "topicTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "inferredLevel": { "type": "string", "enum": ["school", "lyceum", "university"] },
+        "language": { "type": "string", "enum": ["uz-latn", "uz-cyrl", "ru", "en"] },
+        "masteryScore": { "type": "number" },
+        "pillars": { "type": "object" },
+        "unlockedNext": { "type": "boolean" },
+        "weakSkills": { "type": "array" },
+        "mistakeCount": { "type": "integer" },
+        "avoidanceCount": { "type": "integer" },
+        "personaState": { "type": "string", "enum": ["early_patient", "focused_diagnostic", "firm_concise"] },
+        "messages": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lessonId", "ownerId", "bookId", "topicId", "topicTitle", "inferredLevel", "language", "masteryScore", "pillars", "unlockedNext", "weakSkills", "mistakeCount", "avoidanceCount", "personaState", "messages", "createdAt", "updatedAt"]
+    },
+    "LessonNote": {
+      "title": "LessonNote",
+      "description": "Structured textbook-grounded study notes generated from a lesson session.",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "topicTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "language": { "type": "string", "enum": ["uz-latn", "uz-cyrl", "ru", "en"] },
+        "keyConcepts": { "type": "array" },
+        "definitions": { "type": "array" },
+        "formulas": { "type": "array" },
+        "examples": { "type": "array" },
+        "commonMistakes": { "type": "array" },
+        "recap": { "type": "string", "maxLength": 4000 },
+        "masteryAtSave": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noteId", "ownerId", "bookId", "bookTitle", "topicId", "topicTitle", "language", "keyConcepts", "definitions", "formulas", "examples", "commonMistakes", "recap", "masteryAtSave", "createdAt", "updatedAt"]
+    },
+    "ContactRequest": {
+      "title": "ContactRequest",
+      "description": "User-submitted Pro upgrade contact request with public 12-digit ID and selected plan.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "publicId": { "type": "string", "minLength": 12, "maxLength": 12, "pattern": "^[1-9][0-9]{11}$" },
+        "userEmail": { "type": "string", "maxLength": 320 },
+        "userName": { "type": "string", "maxLength": 120 },
+        "requestedPlan": { "type": "string", "enum": ["pro_monthly", "pro_yearly"] },
+        "message": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "ownerId", "publicId", "requestedPlan", "status", "createdAt", "updatedAt"]
+    },
+    "SubscriptionLog": {
+      "title": "SubscriptionLog",
+      "description": "Audit log of plan assignments, extensions, revocations, and First-500 promotional grants.",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetPublicId": { "type": "string", "minLength": 12, "maxLength": 12 },
+        "action": { "type": "string", "enum": ["promo_grant", "assign_pro", "assign_free", "extend", "revoke"] },
+        "plan": { "type": "string", "enum": ["free", "pro"] },
+        "durationDays": { "type": "integer" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "targetUid", "targetPublicId", "action", "plan", "durationDays", "actorUid", "createdAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Admin-configurable prices, limits, promotion rules, feature flags, and Telegram contact.",
+      "type": "object",
+      "properties": {
+        "proMonthlyPriceUsd": { "type": "number" },
+        "proYearlyPriceUsd": { "type": "number" },
+        "freeMaxBooks": { "type": "integer" },
+        "freeMaxVoiceMinutes": { "type": "integer" },
+        "proMaxBooks": { "type": "integer" },
+        "proMaxVoiceMinutes": { "type": "integer" },
+        "promoEnabled": { "type": "boolean" },
+        "promoTop100Months": { "type": "integer" },
+        "promoNext400Months": { "type": "integer" },
+        "passingMasteryPercent": { "type": "integer" },
+        "telegramUsername": { "type": "string", "maxLength": 64 },
+        "featureFlags": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["proMonthlyPriceUsd", "proYearlyPriceUsd", "freeMaxBooks", "freeMaxVoiceMinutes", "proMaxBooks", "proMaxVoiceMinutes", "promoEnabled", "promoTop100Months", "promoNext400Months", "telegramUsername", "featureFlags", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Registry of super admin UIDs.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 320 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "SharedBookProgress": {
+      "title": "SharedBookProgress",
+      "description": "Anonymized textbook mastery summary per student and catalog key for peer progress comparison (no PII).",
+      "type": "object",
+      "properties": {
+        "entryId": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "catalogKey": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "avgMastery": { "type": "number" },
+        "topicsStudied": { "type": "integer" },
+        "topicsMastered": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entryId", "ownerId", "catalogKey", "bookTitle", "avgMastery", "topicsStudied", "topicsMastered", "updatedAt"]
+    },
+    "StudyReminderSubscription": {
+      "title": "StudyReminderSubscription",
+      "description": "Per-user Firebase Cloud Messaging push registration and personalized daily/SRS study reminder schedule.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "enabled": { "type": "boolean" },
+        "preferredTime": { "type": "string", "minLength": 5, "maxLength": 5, "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+        "timezone": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "language": { "type": "string", "enum": ["uz-latn", "uz-cyrl", "ru", "en"] },
+        "fcmToken": { "type": "string", "maxLength": 512 },
+        "deliveryMode": { "type": "string", "enum": ["fcm", "browser_push", "none"] },
+        "lastReminderTitle": { "type": "string", "maxLength": 160 },
+        "lastReminderBody": { "type": "string", "maxLength": 400 },
+        "lastSentDateKey": { "type": "string", "maxLength": 16, "pattern": "^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "enabled", "preferredTime", "timezone", "language", "deliveryMode", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile and subscription status, readable by owner or admin."
+    },
+    "/publicIds/{publicId}": {
+      "schema": { "$ref": "#/entities/PublicIdLock" },
+      "description": "12-digit unique public ID lock documents."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/RegistrationCounter" },
+      "description": "Atomic registration sequence counter for First-500 promotion."
+    },
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/BookRecord" },
+      "description": "Private uploaded textbooks, OCR text, inferred level, and chapter tree."
+    },
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonSession" },
+      "description": "Topic tutoring sessions, 95% mastery gate state, and adaptive persona."
+    },
+    "/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/LessonNote" },
+      "description": "Saved post-lesson structured study notes."
+    },
+    "/contactRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ContactRequest" },
+      "description": "User Pro upgrade requests sent to super admin."
+    },
+    "/subscriptionLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SubscriptionLog" },
+      "description": "Subscription assignment and promotion audit logs."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Platform pricing, limits, promo rules, and Telegram username."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized super admin accounts."
+    },
+    "/sharedBookProgress/{entryId}": {
+      "schema": { "$ref": "#/entities/SharedBookProgress" },
+      "description": "Anonymized per-book mastery summaries for comparing progress with other students using the same textbooks."
+    },
+    "/studyReminders/{uid}": {
+      "schema": { "$ref": "#/entities/StudyReminderSubscription" },
+      "description": "Private per-user FCM device token and personalized daily study reminder preferences."
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Ustoz AI",
+  "description": "Sizning shaxsiy AI ustozingiz — Personal AI tutor that teaches from your own textbooks in Uzbek Latin, Uzbek Cyrillic, Russian, and English.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

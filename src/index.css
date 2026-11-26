@@ -1,0 +1,86 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    margin: 0;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes ustoz-breathe {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.006);
+  }
+}
+
+@keyframes ustoz-head-nod {
+  0%, 100% {
+    transform: rotate(0deg) translateY(0px);
+  }
+  25% {
+    transform: rotate(-0.6deg) translateY(-1.5px);
+  }
+  75% {
+    transform: rotate(0.6deg) translateY(0.5px);
+  }
+}
+
+@keyframes ustoz-blink {
+  0%, 92%, 100% {
+    opacity: 0;
+    transform: scaleY(0.1);
+  }
+  96% {
+    opacity: 0.92;
+    transform: scaleY(1);
+  }
+}
+
+.animate-ustoz-breathe {
+  animation: ustoz-breathe 5.5s ease-in-out infinite;
+}
+
+.animate-ustoz-speaking {
+  animation: ustoz-head-nod 2.4s ease-in-out infinite;
+}
+
+.animate-ustoz-blink {
+  animation: ustoz-blink 4.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ustoz-breathe,
+  .animate-ustoz-speaking,
+  .animate-ustoz-blink {
+    animation: none !important;
+  }
+}

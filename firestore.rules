@@ -1,0 +1,623 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email.lower() == 'shovqiddinovazizbek8@gmail.com' &&
+          request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPublicId(pid) {
+      return pid is string && pid.size() == 12 && pid.matches('^[1-9][0-9]{11}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['uz-latn', 'uz-cyrl', 'ru', 'en'];
+    }
+
+    function isValidTheme(theme) {
+      return theme in ['light', 'dark', 'system'];
+    }
+
+    function isValidLevel(level) {
+      return level in ['school', 'lyceum', 'university'];
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'publicId', 'displayName', 'provider', 'preferredLanguage',
+          'theme', 'role', 'plan', 'planSource', 'registrationNumber',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'publicId', 'email', 'displayName', 'photoURL', 'provider',
+          'preferredLanguage', 'theme', 'role', 'plan', 'planSource',
+          'registrationNumber', 'planStartedAt', 'planExpiresAt',
+          'voiceMinutesUsed', 'booksCount', 'currentStreak', 'longestStreak',
+          'lastMasteryDate', 'streakHistoryDates', 'dailyGoalType', 'dailyGoalTarget',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        isValidPublicId(data.publicId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 320)) &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
+        data.provider in ['google', 'apple'] &&
+        isValidLanguage(data.preferredLanguage) &&
+        isValidTheme(data.theme) &&
+        data.role in ['user', 'admin'] &&
+        data.plan in ['free', 'pro'] &&
+        data.planSource in ['free', 'promo_top100', 'promo_top500', 'admin_grant'] &&
+        data.registrationNumber is int && data.registrationNumber >= 1 &&
+        (!('planStartedAt' in data) || data.planStartedAt is timestamp || (data.planStartedAt is string && data.planStartedAt.size() <= 64)) &&
+        (!('planExpiresAt' in data) || data.planExpiresAt == null || data.planExpiresAt is timestamp || (data.planExpiresAt is string && data.planExpiresAt.size() <= 64)) &&
+        (!('voiceMinutesUsed' in data) || (data.voiceMinutesUsed is number && data.voiceMinutesUsed >= 0 && data.voiceMinutesUsed <= 100000)) &&
+        (!('booksCount' in data) || (data.booksCount is int && data.booksCount >= 0 && data.booksCount <= 10000)) &&
+        (!('currentStreak' in data) || (data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 10000)) &&
+        (!('longestStreak' in data) || (data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000)) &&
+        (!('currentStreak' in data) || !('longestStreak' in data) || data.longestStreak >= data.currentStreak) &&
+        (!('lastMasteryDate' in data) || data.lastMasteryDate == null || (data.lastMasteryDate is string && data.lastMasteryDate.size() <= 16 && data.lastMasteryDate.matches('^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+        (!('streakHistoryDates' in data) || (data.streakHistoryDates is list && data.streakHistoryDates.size() <= 14 && (data.streakHistoryDates.size() == 0 || data.streakHistoryDates[0] is string))) &&
+        (!('dailyGoalType' in data) || data.dailyGoalType in ['minutes', 'topics']) &&
+        (!('dailyGoalTarget' in data) || (data.dailyGoalTarget is int && data.dailyGoalTarget >= 1 && data.dailyGoalTarget <= 600)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPromoCreate(data) {
+      return (
+        data.plan == 'free' &&
+        data.planSource == 'free'
+      ) || (
+        data.plan == 'pro' &&
+        data.planSource == 'promo_top100' &&
+        data.registrationNumber >= 1 &&
+        data.registrationNumber <= 100
+      ) || (
+        data.plan == 'pro' &&
+        data.planSource == 'promo_top500' &&
+        data.registrationNumber >= 101 &&
+        data.registrationNumber <= 500
+      );
+    }
+
+    function isValidBookRecord(data, bookId) {
+      return data.keys().hasAll([
+          'bookId', 'ownerId', 'title', 'inferredLevel', 'fileName',
+          'mimeType', 'fileSize', 'processingStatus', 'extractedText',
+          'chapters', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookId', 'ownerId', 'title', 'author', 'language', 'inferredLevel',
+          'fileName', 'mimeType', 'fileSize', 'storagePath', 'downloadUrl',
+          'processingStatus', 'processingError', 'extractedText', 'summary',
+          'pageCount', 'chapters', 'lastTopicId', 'masteryAverage',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.bookId == bookId &&
+        isValidId(data.ownerId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        (!('author' in data) || (data.author is string && data.author.size() <= 160)) &&
+        (!('language' in data) || (data.language is string && data.language.size() <= 32)) &&
+        isValidLevel(data.inferredLevel) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 260 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+        data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 1073741824 &&
+        (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500)) &&
+        (!('downloadUrl' in data) || (data.downloadUrl is string && data.downloadUrl.size() <= 2000)) &&
+        data.processingStatus in ['uploading', 'extracting', 'ready', 'error'] &&
+        (!('processingError' in data) || (data.processingError is string && data.processingError.size() <= 500)) &&
+        data.extractedText is string && data.extractedText.size() <= 300000 &&
+        (!('summary' in data) || (data.summary is string && data.summary.size() <= 4000)) &&
+        (!('pageCount' in data) || (data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 5000)) &&
+        data.chapters is list && data.chapters.size() <= 100 &&
+        (data.chapters.size() == 0 || data.chapters[0] is map) &&
+        (!('lastTopicId' in data) || (data.lastTopicId is string && data.lastTopicId.size() <= 128)) &&
+        (!('masteryAverage' in data) || (data.masteryAverage is number && data.masteryAverage >= 0 && data.masteryAverage <= 100)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function requiredPassingMastery() {
+      return exists(/databases/$(database)/documents/settings/platform) &&
+        'passingMasteryPercent' in get(/databases/$(database)/documents/settings/platform).data &&
+        get(/databases/$(database)/documents/settings/platform).data.passingMasteryPercent is int
+        ? get(/databases/$(database)/documents/settings/platform).data.passingMasteryPercent
+        : 95;
+    }
+
+    function isValidLessonSession(data, lessonId) {
+      return data.keys().hasAll([
+          'lessonId', 'ownerId', 'bookId', 'topicId', 'topicTitle',
+          'inferredLevel', 'language', 'masteryScore', 'pillars',
+          'unlockedNext', 'weakSkills', 'mistakeCount', 'avoidanceCount',
+          'personaState', 'messages', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'lessonId', 'ownerId', 'bookId', 'topicId', 'topicTitle',
+          'inferredLevel', 'language', 'masteryScore', 'pillars',
+          'unlockedNext', 'weakSkills', 'mistakeCount', 'avoidanceCount',
+          'personaState', 'messages', 'createdAt', 'updatedAt'
+        ]) &&
+        data.lessonId == lessonId &&
+        isValidId(data.ownerId) &&
+        isValidId(data.bookId) &&
+        data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 128 &&
+        data.topicTitle is string && data.topicTitle.size() >= 1 && data.topicTitle.size() <= 240 &&
+        isValidLevel(data.inferredLevel) &&
+        isValidLanguage(data.language) &&
+        data.masteryScore is number && data.masteryScore >= 0 && data.masteryScore <= 100 &&
+        data.pillars is map &&
+        data.pillars.keys().hasAll(['concept', 'examples', 'independent', 'application']) &&
+        data.pillars.keys().hasOnly(['concept', 'examples', 'independent', 'application']) &&
+        data.unlockedNext is bool &&
+        (data.masteryScore >= requiredPassingMastery() || data.unlockedNext == false) &&
+        data.weakSkills is list && data.weakSkills.size() <= 20 &&
+        (data.weakSkills.size() == 0 || data.weakSkills[0] is string) &&
+        data.mistakeCount is int && data.mistakeCount >= 0 && data.mistakeCount <= 1000 &&
+        data.avoidanceCount is int && data.avoidanceCount >= 0 && data.avoidanceCount <= 1000 &&
+        data.personaState in ['early_patient', 'focused_diagnostic', 'firm_concise'] &&
+        data.messages is list && data.messages.size() <= 80 &&
+        (data.messages.size() == 0 || data.messages[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLessonNote(data, noteId) {
+      return data.keys().hasAll([
+          'noteId', 'ownerId', 'bookId', 'bookTitle', 'topicId', 'topicTitle',
+          'language', 'keyConcepts', 'definitions', 'formulas', 'examples',
+          'commonMistakes', 'recap', 'masteryAtSave', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'noteId', 'ownerId', 'bookId', 'bookTitle', 'topicId', 'topicTitle',
+          'language', 'keyConcepts', 'definitions', 'formulas', 'examples',
+          'commonMistakes', 'recap', 'masteryAtSave', 'createdAt', 'updatedAt'
+        ]) &&
+        data.noteId == noteId &&
+        isValidId(data.ownerId) &&
+        isValidId(data.bookId) &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 240 &&
+        data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 128 &&
+        data.topicTitle is string && data.topicTitle.size() >= 1 && data.topicTitle.size() <= 240 &&
+        isValidLanguage(data.language) &&
+        data.keyConcepts is list && data.keyConcepts.size() <= 30 &&
+        (data.keyConcepts.size() == 0 || data.keyConcepts[0] is string) &&
+        data.definitions is list && data.definitions.size() <= 30 &&
+        (data.definitions.size() == 0 || data.definitions[0] is string) &&
+        data.formulas is list && data.formulas.size() <= 30 &&
+        (data.formulas.size() == 0 || data.formulas[0] is string) &&
+        data.examples is list && data.examples.size() <= 30 &&
+        (data.examples.size() == 0 || data.examples[0] is string) &&
+        data.commonMistakes is list && data.commonMistakes.size() <= 30 &&
+        (data.commonMistakes.size() == 0 || data.commonMistakes[0] is string) &&
+        data.recap is string && data.recap.size() <= 4000 &&
+        data.masteryAtSave is number && data.masteryAtSave >= 0 && data.masteryAtSave <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidContactRequest(data, requestId) {
+      return data.keys().hasAll([
+          'requestId', 'ownerId', 'publicId', 'requestedPlan', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'requestId', 'ownerId', 'publicId', 'userEmail', 'userName',
+          'requestedPlan', 'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.requestId == requestId &&
+        isValidId(data.ownerId) &&
+        isValidPublicId(data.publicId) &&
+        (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 320)) &&
+        (!('userName' in data) || (data.userName is string && data.userName.size() <= 120)) &&
+        data.requestedPlan in ['pro_monthly', 'pro_yearly'] &&
+        (!('message' in data) || (data.message is string && data.message.size() <= 1000)) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionLog(data, logId) {
+      return data.keys().hasAll([
+          'logId', 'targetUid', 'targetPublicId', 'action', 'plan',
+          'durationDays', 'actorUid', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'logId', 'targetUid', 'targetPublicId', 'action', 'plan',
+          'durationDays', 'actorUid', 'note', 'createdAt'
+        ]) &&
+        data.logId == logId &&
+        isValidId(data.targetUid) &&
+        isValidPublicId(data.targetPublicId) &&
+        data.action in ['promo_grant', 'assign_pro', 'assign_free', 'extend', 'revoke'] &&
+        data.plan in ['free', 'pro'] &&
+        data.durationDays is int && data.durationDays >= 0 && data.durationDays <= 3650 &&
+        isValidId(data.actorUid) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 400)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll([
+          'proMonthlyPriceUsd', 'proYearlyPriceUsd', 'freeMaxBooks',
+          'freeMaxVoiceMinutes', 'proMaxBooks', 'proMaxVoiceMinutes',
+          'promoEnabled', 'promoTop100Months', 'promoNext400Months',
+          'telegramUsername', 'featureFlags', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'proMonthlyPriceUsd', 'proYearlyPriceUsd', 'freeMaxBooks',
+          'freeMaxVoiceMinutes', 'proMaxBooks', 'proMaxVoiceMinutes',
+          'promoEnabled', 'promoTop100Months', 'promoNext400Months',
+          'passingMasteryPercent', 'telegramUsername', 'featureFlags', 'updatedAt'
+        ]) &&
+        data.proMonthlyPriceUsd is number && data.proMonthlyPriceUsd >= 0 && data.proMonthlyPriceUsd <= 10000 &&
+        data.proYearlyPriceUsd is number && data.proYearlyPriceUsd >= 0 && data.proYearlyPriceUsd <= 100000 &&
+        data.freeMaxBooks is int && data.freeMaxBooks >= 1 && data.freeMaxBooks <= 1000 &&
+        data.freeMaxVoiceMinutes is int && data.freeMaxVoiceMinutes >= 0 && data.freeMaxVoiceMinutes <= 10000 &&
+        data.proMaxBooks is int && data.proMaxBooks >= 1 && data.proMaxBooks <= 10000 &&
+        data.proMaxVoiceMinutes is int && data.proMaxVoiceMinutes >= 0 && data.proMaxVoiceMinutes <= 100000 &&
+        data.promoEnabled is bool &&
+        data.promoTop100Months is int && data.promoTop100Months >= 0 && data.promoTop100Months <= 60 &&
+        data.promoNext400Months is int && data.promoNext400Months >= 0 && data.promoNext400Months <= 60 &&
+        (!('passingMasteryPercent' in data) || (data.passingMasteryPercent is int && data.passingMasteryPercent >= 50 && data.passingMasteryPercent <= 100)) &&
+        data.telegramUsername is string && data.telegramUsername.size() <= 64 &&
+        data.featureFlags is map &&
+        data.updatedAt is timestamp;
+    }
+
+    match /test/connection {
+      allow get: if true;
+    }
+
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isVerified() &&
+        isOwner(uid) &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().role == 'user' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isValidPromoCreate(incoming()) &&
+        existsAfter(/databases/$(database)/documents/publicIds/$(incoming().publicId)) &&
+        getAfter(/databases/$(database)/documents/publicIds/$(incoming().publicId)).data.uid == uid &&
+        getAfter(/databases/$(database)/documents/counters/registration).data.count == incoming().registrationNumber;
+      allow update: if isValidId(uid) &&
+        isVerified() &&
+        isValidUserProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().publicId == existing().publicId &&
+        incoming().provider == existing().provider &&
+        incoming().registrationNumber == existing().registrationNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isOwner(uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'preferredLanguage', 'theme',
+              'voiceMinutesUsed', 'booksCount', 'currentStreak',
+              'longestStreak', 'lastMasteryDate', 'streakHistoryDates',
+              'dailyGoalType', 'dailyGoalTarget', 'updatedAt'
+            ]) &&
+            incoming().role == existing().role &&
+            incoming().plan == existing().plan &&
+            incoming().planSource == existing().planSource &&
+            (!('currentStreak' in incoming()) || (!('currentStreak' in existing()) ? incoming().currentStreak <= 1 : incoming().currentStreak <= existing().currentStreak + 1)) &&
+            (!('voiceMinutesUsed' in incoming()) || !('voiceMinutesUsed' in existing()) || incoming().voiceMinutesUsed >= existing().voiceMinutesUsed)) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'plan', 'planSource', 'planStartedAt', 'planExpiresAt',
+              'role', 'voiceMinutesUsed', 'booksCount', 'updatedAt'
+            ]))
+        );
+      allow delete: if false;
+    }
+
+    match /publicIds/{publicId} {
+      allow get: if isSignedIn() && isValidPublicId(publicId);
+      allow list: if false;
+      allow create: if isVerified() &&
+        isValidPublicId(publicId) &&
+        !exists(/databases/$(database)/documents/publicIds/$(publicId)) &&
+        incoming().keys().hasAll(['publicId', 'uid', 'createdAt']) &&
+        incoming().keys().hasOnly(['publicId', 'uid', 'createdAt']) &&
+        incoming().publicId == publicId &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /counters/{counterId} {
+      allow get: if isSignedIn() && counterId == 'registration';
+      allow list: if isAdmin();
+      allow create: if isVerified() &&
+        counterId == 'registration' &&
+        incoming().keys().hasAll(['count', 'updatedAt']) &&
+        incoming().keys().hasOnly(['count', 'updatedAt']) &&
+        incoming().count == 1 &&
+        incoming().updatedAt == request.time &&
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        existsAfter(/databases/$(database)/documents/users/$(request.auth.uid));
+      allow update: if isVerified() &&
+        counterId == 'registration' &&
+        incoming().keys().hasAll(['count', 'updatedAt']) &&
+        incoming().keys().hasOnly(['count', 'updatedAt']) &&
+        incoming().updatedAt == request.time &&
+        (
+          (incoming().count == existing().count + 1 &&
+            !exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))) ||
+          (isAdmin() && incoming().count is int && incoming().count >= 0)
+        );
+      allow delete: if false;
+    }
+
+    match /books/{bookId} {
+      allow get: if isValidId(bookId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(bookId) &&
+        isVerified() &&
+        isValidBookRecord(incoming(), bookId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(bookId) &&
+        isVerified() &&
+        isValidBookRecord(incoming(), bookId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().bookId == existing().bookId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'author', 'language', 'inferredLevel', 'fileName',
+          'mimeType', 'fileSize', 'storagePath', 'downloadUrl',
+          'processingStatus', 'processingError', 'extractedText', 'summary',
+          'pageCount', 'chapters', 'lastTopicId', 'masteryAverage', 'updatedAt'
+        ]);
+      allow delete: if isValidId(bookId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /lessons/{lessonId} {
+      allow get: if isValidId(lessonId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(lessonId) &&
+        isVerified() &&
+        isValidLessonSession(incoming(), lessonId) &&
+        incoming().ownerId == request.auth.uid &&
+        exists(/databases/$(database)/documents/books/$(incoming().bookId)) &&
+        get(/databases/$(database)/documents/books/$(incoming().bookId)).data.ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(lessonId) &&
+        isVerified() &&
+        isValidLessonSession(incoming(), lessonId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().bookId == existing().bookId &&
+        incoming().lessonId == existing().lessonId &&
+        incoming().topicId == existing().topicId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'topicTitle', 'inferredLevel', 'language', 'masteryScore',
+          'pillars', 'unlockedNext', 'weakSkills', 'mistakeCount',
+          'avoidanceCount', 'personaState', 'messages', 'updatedAt'
+        ]);
+      allow delete: if isValidId(lessonId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /notes/{noteId} {
+      allow get: if isValidId(noteId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(noteId) &&
+        isVerified() &&
+        isValidLessonNote(incoming(), noteId) &&
+        incoming().ownerId == request.auth.uid &&
+        exists(/databases/$(database)/documents/books/$(incoming().bookId)) &&
+        get(/databases/$(database)/documents/books/$(incoming().bookId)).data.ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(noteId) &&
+        isVerified() &&
+        isValidLessonNote(incoming(), noteId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().bookId == existing().bookId &&
+        incoming().noteId == existing().noteId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'bookTitle', 'topicTitle', 'language', 'keyConcepts',
+          'definitions', 'formulas', 'examples', 'commonMistakes',
+          'recap', 'masteryAtSave', 'updatedAt'
+        ]);
+      allow delete: if isValidId(noteId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /contactRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(requestId) &&
+        isVerified() &&
+        isValidContactRequest(incoming(), requestId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) &&
+        isVerified() &&
+        isAdmin() &&
+        isValidContactRequest(incoming(), requestId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().requestId == existing().requestId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        existing().status == 'pending' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /subscriptionLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) &&
+        isVerified() &&
+        isValidSubscriptionLog(incoming(), logId) &&
+        incoming().createdAt == request.time && (
+          isAdmin() ||
+          (incoming().action == 'promo_grant' &&
+            incoming().targetUid == request.auth.uid &&
+            incoming().actorUid == request.auth.uid &&
+            incoming().plan == 'pro' &&
+            existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.registrationNumber <= 500)
+        );
+      allow update, delete: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if settingId == 'platform';
+      allow list: if false;
+      allow create, update: if isVerified() &&
+        isAdmin() &&
+        settingId == 'platform' &&
+        isValidPlatformSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isVerified() && isAdmin();
+    }
+
+    function isValidSharedBookProgress(data, entryId) {
+      return data.keys().hasAll([
+          'entryId', 'ownerId', 'catalogKey', 'bookTitle',
+          'avgMastery', 'topicsStudied', 'topicsMastered', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'entryId', 'ownerId', 'catalogKey', 'bookTitle',
+          'avgMastery', 'topicsStudied', 'topicsMastered', 'updatedAt'
+        ]) &&
+        data.entryId == entryId &&
+        isValidId(data.ownerId) &&
+        data.catalogKey is string && data.catalogKey.size() >= 1 && data.catalogKey.size() <= 128 &&
+        data.catalogKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 240 &&
+        data.avgMastery is number && data.avgMastery >= 0 && data.avgMastery <= 100 &&
+        data.topicsStudied is int && data.topicsStudied >= 0 && data.topicsStudied <= 500 &&
+        data.topicsMastered is int && data.topicsMastered >= 0 && data.topicsMastered <= 500 &&
+        data.topicsMastered <= data.topicsStudied &&
+        data.updatedAt is timestamp;
+    }
+
+    match /sharedBookProgress/{entryId} {
+      // Anonymized aggregate textbook mastery (no PII); authenticated users can read/list for peer comparison or their own records
+      allow get: if isValidId(entryId) &&
+        isSignedIn() &&
+        (existing().ownerId == request.auth.uid || existing().catalogKey is string);
+      allow list: if isSignedIn();
+      allow create: if isValidId(entryId) &&
+        isVerified() &&
+        isValidSharedBookProgress(incoming(), entryId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(entryId) &&
+        isVerified() &&
+        isValidSharedBookProgress(incoming(), entryId) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().entryId == existing().entryId &&
+        incoming().catalogKey == existing().catalogKey &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'bookTitle', 'avgMastery', 'topicsStudied', 'topicsMastered', 'updatedAt'
+        ]);
+      allow delete: if isValidId(entryId) &&
+        isVerified() &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    function isValidStudyReminderSubscription(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'enabled', 'preferredTime', 'timezone',
+          'language', 'deliveryMode', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'enabled', 'preferredTime', 'timezone', 'language',
+          'fcmToken', 'deliveryMode', 'lastReminderTitle', 'lastReminderBody',
+          'lastSentDateKey', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        data.enabled is bool &&
+        data.preferredTime is string && data.preferredTime.size() == 5 &&
+        data.preferredTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') &&
+        data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64 &&
+        isValidLanguage(data.language) &&
+        (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512)) &&
+        data.deliveryMode in ['fcm', 'browser_push', 'none'] &&
+        (!('lastReminderTitle' in data) || (data.lastReminderTitle is string && data.lastReminderTitle.size() <= 160)) &&
+        (!('lastReminderBody' in data) || (data.lastReminderBody is string && data.lastReminderBody.size() <= 400)) &&
+        (!('lastSentDateKey' in data) || (data.lastSentDateKey is string && data.lastSentDateKey.size() <= 16 && data.lastSentDateKey.matches('^$|^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /studyReminders/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isVerified() &&
+        isOwner(uid) &&
+        isValidStudyReminderSubscription(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(uid) &&
+        isVerified() &&
+        isOwner(uid) &&
+        isValidStudyReminderSubscription(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'enabled', 'preferredTime', 'timezone', 'language',
+          'fcmToken', 'deliveryMode', 'lastReminderTitle', 'lastReminderBody',
+          'lastSentDateKey', 'updatedAt'
+        ]);
+      allow delete: if isValidId(uid) && isVerified() && (isOwner(uid) || isAdmin());
+    }
+  }
+}
